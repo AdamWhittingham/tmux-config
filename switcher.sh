@@ -15,6 +15,8 @@ jump_keys=(1 2 3 4 5 6 7 8 9 0 - "=")
 
 waiting_colour=$'\e[38;5;40m'
 busy_colour=$'\e[38;5;220m'
+urgent_colour=$'\e[38;5;196m'
+info_colour=$'\e[38;5;40m'
 system_bg=$'\e[48;5;235m'
 
 # fzf uses two columns for the pointer and one for the scrollbar
@@ -52,7 +54,7 @@ claude_states=$(
 list_targets() {
   local session=""
   local count=0
-  while IFS=$'\t' read -r sess win name panes cmd; do
+  while IFS=$'\t' read -r sess win name panes cmd notify; do
     if [[ $sess != "$session" ]]; then
       # Leave a gap after the system session to section it off
       [[ $session == system ]] && printf '\t\t\n'
@@ -66,7 +68,16 @@ list_targets() {
 
     local target="$sess:$win"
     local dot=" "
-    if [[ $target == "$current_window" ]]; then
+    # ~/.adshell/bin/notify marks a window with @notify (urgent or info) until
+    # the alert is dismissed or the window is looked at
+    local notify_colour=""
+    case $notify in
+      urgent) notify_colour=$urgent_colour ;;
+      info) notify_colour=$info_colour ;;
+    esac
+    if [[ -n $notify_colour ]]; then
+      dot="${notify_colour}●${reset}"
+    elif [[ $target == "$current_window" ]]; then
       dot="${current_colour}●${reset}"
     else
       case $(awk -F'\t' -v t="$target" '$1 == t { print $2 }' <<<"$claude_states") in
@@ -82,11 +93,13 @@ list_targets() {
       count=$((count + 1))
     fi
     local label
-    printf -v label '  %s%1s%s %s %-24s %s%s%s' \
+    printf -v name '%-24s' "$name"
+    [[ -n $notify_colour ]] && name="$notify_colour$bold$name$reset"
+    printf -v label '  %s%1s%s %s %s %s%s%s' \
       "$session_colour$bold" "$key" "$reset" "$dot" "$name" "$dim" "$detail" "$reset"
     [[ $sess == system ]] && label=$(shade "$label")
     printf '%s\t%s\t%s\n' "$target" "$label" "$key"
-  done < <(tmux list-windows -a -F '#{session_name}	#{window_index}	#{window_name}	#{window_panes}	#{pane_current_command}' |
+  done < <(tmux list-windows -a -F '#{session_name}	#{window_index}	#{window_name}	#{window_panes}	#{pane_current_command}	#{@notify}' |
     awk -F'\t' '{ print ($1 == "system" ? 0 : $1 == "cronofy" ? 1 : 2) "\t" $0 }' |
     sort -s -n -k1,1 | cut -f2-)
 }
