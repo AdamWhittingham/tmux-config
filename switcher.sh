@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Pick a session or window with fzf, then switch to it.
 # Press 1-9, 0, - or = to jump straight to the first twelve windows.
+# The system session is listed first without jump keys, then cronofy, then the rest.
 # Press ? to toggle a preview of the highlighted window.
 # Run from a popup: bind-key w display-popup -E ~/.tmux-config/switcher.sh
 
@@ -40,6 +41,8 @@ list_targets() {
   local count=0
   while IFS=$'\t' read -r sess win name panes cmd; do
     if [[ $sess != "$session" ]]; then
+      # Leave a gap after the system session to section it off
+      [[ $session == system ]] && printf '\t\t\n'
       session=$sess
       local colour=$session_colour
       [[ $sess == "$current_session" ]] && colour=$current_colour
@@ -58,11 +61,16 @@ list_targets() {
     fi
     local detail="$cmd"
     [[ $panes -gt 1 ]] && detail="$panes panes"
-    local key=${jump_keys[count]}
-    count=$((count + 1))
+    local key=""
+    if [[ $sess != system ]]; then
+      key=${jump_keys[count]}
+      count=$((count + 1))
+    fi
     printf '%s\t  %s%1s%s %s %-24s %s%s%s\t%s\n' \
       "$target" "$session_colour$bold" "$key" "$reset" "$dot" "$name" "$dim" "$detail" "$reset" "$key"
-  done < <(tmux list-windows -a -F '#{session_name}	#{window_index}	#{window_name}	#{window_panes}	#{pane_current_command}')
+  done < <(tmux list-windows -a -F '#{session_name}	#{window_index}	#{window_name}	#{window_panes}	#{pane_current_command}' |
+    awk -F'\t' '{ print ($1 == "system" ? 0 : $1 == "cronofy" ? 1 : 2) "\t" $0 }' |
+    sort -s -n -k1,1 | cut -f2-)
 }
 
 targets=$(list_targets)
