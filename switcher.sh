@@ -15,6 +15,19 @@ jump_keys=(1 2 3 4 5 6 7 8 9 0 - "=")
 
 waiting_colour=$'\e[38;5;40m'
 busy_colour=$'\e[38;5;220m'
+system_bg=$'\e[48;5;235m'
+
+# fzf uses two columns for the pointer and one for the scrollbar
+list_width=$(($(tput cols) - 3))
+
+# Give a label the system background, padded to the width of the list
+shade() {
+  local plain pad
+  plain=$(sed $'s/\e\\[[0-9;]*m//g' <<<"$1")
+  pad=$((list_width - ${#plain}))
+  ((pad < 0)) && pad=0
+  printf '%s%s%*s%s' "$system_bg" "${1//"$reset"/$reset$system_bg}" "$pad" "" "$reset"
+}
 
 current_window=$(tmux display-message -p '#{session_name}:#{window_index}')
 current_session=${current_window%%:*}
@@ -46,7 +59,9 @@ list_targets() {
       session=$sess
       local colour=$session_colour
       [[ $sess == "$current_session" ]] && colour=$current_colour
-      printf '%s\t%s%s%s\t\n' "$sess" "$colour$bold" "$sess" "$reset"
+      local header="$colour$bold$sess$reset"
+      [[ $sess == system ]] && header=$(shade "$header")
+      printf '%s\t%s\t\n' "$sess" "$header"
     fi
 
     local target="$sess:$win"
@@ -66,8 +81,11 @@ list_targets() {
       key=${jump_keys[count]}
       count=$((count + 1))
     fi
-    printf '%s\t  %s%1s%s %s %-24s %s%s%s\t%s\n' \
-      "$target" "$session_colour$bold" "$key" "$reset" "$dot" "$name" "$dim" "$detail" "$reset" "$key"
+    local label
+    printf -v label '  %s%1s%s %s %-24s %s%s%s' \
+      "$session_colour$bold" "$key" "$reset" "$dot" "$name" "$dim" "$detail" "$reset"
+    [[ $sess == system ]] && label=$(shade "$label")
+    printf '%s\t%s\t%s\n' "$target" "$label" "$key"
   done < <(tmux list-windows -a -F '#{session_name}	#{window_index}	#{window_name}	#{window_panes}	#{pane_current_command}' |
     awk -F'\t' '{ print ($1 == "system" ? 0 : $1 == "cronofy" ? 1 : 2) "\t" $0 }' |
     sort -s -n -k1,1 | cut -f2-)
