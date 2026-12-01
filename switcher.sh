@@ -16,6 +16,7 @@ jump_keys=(1 2 3 4 5 6 7 8 9 0 - "=")
 waiting_colour=$'\e[38;5;40m'
 busy_colour=$'\e[38;5;220m'
 urgent_colour=$'\e[38;5;196m'
+info_colour=$'\e[38;5;40m'
 system_bg=$'\e[48;5;235m'
 
 # fzf uses two columns for the pointer and one for the scrollbar
@@ -67,9 +68,15 @@ list_targets() {
 
     local target="$sess:$win"
     local dot=" "
-    # ~/.adshell/bin/notify marks a window with @notify=urgent until the alert is dismissed
-    if [[ $notify == urgent ]]; then
-      dot="${urgent_colour}●${reset}"
+    # ~/.adshell/bin/notify marks a window with @notify (urgent or info) until
+    # the alert is dismissed or the window is looked at
+    local notify_colour=""
+    case $notify in
+      urgent) notify_colour=$urgent_colour ;;
+      info) notify_colour=$info_colour ;;
+    esac
+    if [[ -n $notify_colour ]]; then
+      dot="${notify_colour}●${reset}"
     elif [[ $target == "$current_window" ]]; then
       dot="${current_colour}●${reset}"
     else
@@ -87,7 +94,7 @@ list_targets() {
     fi
     local label
     printf -v name '%-24s' "$name"
-    [[ $notify == urgent ]] && name="$urgent_colour$bold$name$reset"
+    [[ -n $notify_colour ]] && name="$notify_colour$bold$name$reset"
     printf -v label '  %s%1s%s %s %s %s%s%s' \
       "$session_colour$bold" "$key" "$reset" "$dot" "$name" "$dim" "$detail" "$reset"
     [[ $sess == system ]] && label=$(shade "$label")
